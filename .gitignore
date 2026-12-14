@@ -1,0 +1,37 @@
+# --- Python ---
+__pycache__/
+*.pyc
+
+# --- Executáveis e builds (o .exe vai na página de Releases do GitHub) ---
+*.exe
+*.spec
+build_studio/
+build_tmp/
+dist/
+
+# --- Configuração local (pastas do PC e a chave do DeepL: NUNCA versionar) ---
+cod4_ps3_studio_config.json
+*.corrompido_*.json
+glossario_deepl.tsv
+
+# --- Dados de tradução e textos do jogo (não vão para o repositório) ---
+translation/
+legendas_MWR_PTBR.txt
+*.ff
+*.dat
+*.zone
+
+# --- Saídas geradas pelo Studio ---
+FF_Recompilados/
+Pacote_Instalador/
+backups/
+delete/
+
+# --- Imagens e ícone (arte usada no instalador) ---
+*.jpg
+*.jpeg
+*.png
+*.ico
+
+# --- Logs ---
+*.log
