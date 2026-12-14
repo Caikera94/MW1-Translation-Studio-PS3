@@ -9,7 +9,7 @@ textos traduzidos são reescritos dentro do `.ff` original sem mudar nenhum outr
 
 ## Download
 
-Baixe o **`MW1 Translation Studio PS3.exe`** na página de
+Baixe o **`MW1_Translation_Studio_PS3.exe`** na página de
 [**Releases**](../../releases/latest). Não precisa instalar nada: coloque o `.exe` numa pasta própria e abra.
 Ele cria ao lado dele as pastas de trabalho (`translation\`, `FF_Recompilados\`, `Pacote_Instalador\`, `dist\`).
 
