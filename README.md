@@ -7,7 +7,13 @@ gera os `.ff` traduzidos e monta um **instalador .EXE** para distribuir a tradu�
 Ela lê e grava os FastFiles do PS3 (formato `IWffu100`) por conta própria, sem precisar do OpenAssetTools. Os
 textos traduzidos são reescritos dentro do `.ff` original sem mudar nenhum outro recurso do jogo.
 
-## Download
+## Só quer jogar em português?
+
+A tradução **PT-BR pronta** do CoD4 de PS3 (instalador `.exe`) está no Release
+**[Tradução PT-BR v1.0](../../releases/tag/traducao-v1.0)**. Abra o instalador, escolha a pasta `USRDIR` do jogo
+(RPCS3: `dev_hdd0\game\BLUS30072\USRDIR`; disco/ISO: `PS3_GAME\USRDIR`) e clique em **Instalar**.
+
+## Download do Studio
 
 Baixe o **`MW1_Translation_Studio_PS3.exe`** na página de
 [**Releases**](../../releases/latest). Não precisa instalar nada: coloque o `.exe` numa pasta própria e abra.
@@ -16,7 +22,7 @@ Ele cria ao lado dele as pastas de trabalho (`translation\`, `FF_Recompilados\`,
 Você também precisa dos **arquivos `.ff` originais (em inglês) do jogo de PS3**, que ficam na pasta `USRDIR`
 (`PS3_GAME\USRDIR` no disco/ISO extraído, ou `dev_hdd0\game\BLUS30072\USRDIR` no RPCS3).
 
-> Este repositório tem **só o código**. Nenhum arquivo do jogo, texto original ou banco de traduções vem junto:
+> Este repositório tem **só o código** do Studio. Nenhum arquivo do jogo, texto original ou banco de traduções vem junto:
 > o Studio extrai os textos em inglês dos `.ff` do seu próprio jogo, e o banco de traduções começa vazio.
 
 ## Como usar (resumo)
