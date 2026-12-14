@@ -77,6 +77,20 @@ python -m unittest discover -s tests -v
 
 Criado por **Caikera** (Discord: `caikera_`).
 
+### Agradecimento especial: CoD-FF-Tools
+
+A leitura e a gravação dos FastFiles do PS3 só foram possíveis graças ao
+**[CoD-FF-Tools](https://github.com/primetime43/CoD-FF-Tools)**, de **[primetime43](https://github.com/primetime43)**.
+O código-fonte dele foi a nossa referência para entender o formato dos `.ff` do CoD4 de PS3: o cabeçalho
+`IWffu100`, a compressão em blocos de 64 KB, a lista de assets e a estrutura das entradas de texto (*localize*).
+Foi com esse conhecimento que o Studio passou a extrair os textos dos `.ff` e a compilá-los de volta.
+
+O motor do Studio (`ps3_fastfile.py`) é uma implementação própria em Python, escrita do zero. Nenhum código do
+CoD-FF-Tools foi copiado, e ele é distribuído sob a licença dele (GPL-3.0).
+
+Agradecimentos também a quem o primetime43 credita no projeto dele: **BuC-ShoTz**, **aerosoul94**,
+**EliteMossy** e **Fixed Username**.
+
 ## Licença
 
 Código distribuído sob a **[licença MIT](LICENSE)**: pode ser usado, copiado, modificado e redistribuído

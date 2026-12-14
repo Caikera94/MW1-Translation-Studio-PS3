@@ -2,6 +2,10 @@
 """
 ps3_fastfile.py — leitura e reinjeção de textos (localize) nos FastFiles do CoD4 de PS3.
 
+Créditos: o formato descrito abaixo foi aprendido no código-fonte do CoD-FF-Tools, de primetime43
+(https://github.com/primetime43/CoD-FF-Tools, GPL-3.0). Este módulo é uma implementação própria, escrita
+do zero, sem código copiado de lá.
+
 Formato do .ff (PS3, sem assinatura):
     "IWffu100" + versão u32 BE (1) + blocos [u16 BE tamanho][deflate cru + adler32] de 64 KB de zone.
     Fim: marcador 0x0001. A zone descompactada é completada com zeros até múltiplo de 64 KB.

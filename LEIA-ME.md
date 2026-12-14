@@ -9,6 +9,11 @@ tudo já aparece traduzido. Só faltam os textos que existem apenas no PS3 (por 
 botões do controle).
 
 > Feito por **Caikera** (Discord: `caikera_`).
+>
+> Agradecimento especial ao **[CoD-FF-Tools](https://github.com/primetime43/CoD-FF-Tools)**, de **primetime43**.
+> O código dele foi a referência para entender o formato dos `.ff` do PS3 e fazer o Studio extrair os textos e
+> compilá-los de volta nos arquivos. O motor do Studio (`ps3_fastfile.py`) foi escrito do zero, sem copiar
+> código de lá.
 
 ---
 
