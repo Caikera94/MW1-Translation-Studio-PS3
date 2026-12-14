@@ -71,5 +71,10 @@ python -m unittest discover -s tests -v
 
 Criado por **Caikera** (Discord: `caikera_`).
 
+## Licença
+
+Código distribuído sob a **[licença MIT](LICENSE)**: pode ser usado, copiado, modificado e redistribuído
+livremente, desde que o aviso de copyright e a licença sejam mantidos.
+
 *Call of Duty* é marca registrada da Activision. Este é um projeto de fãs, sem vínculo com a Activision ou a
 Infinity Ward.
