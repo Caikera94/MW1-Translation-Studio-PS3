@@ -531,12 +531,15 @@ class BuildMixin:
                         except Exception:
                             safe_log(f"    ❌ [{ff_name}] Erro inesperado:\n{traceback.format_exc()}")
                 compiled_ok.sort()
+                for v_name, v_path in self._translated_videos():
+                    shutil.copy2(v_path, os.path.join(self.recompiled_dir, v_name))
+                    safe_log(f" ✅ Vídeo traduzido copiado: {v_name}")
                 safe_log(f"\n⏱️ Tempo total: {time.time() - t0:,.1f} s")
                 safe_log("\n=====================================================================")
                 safe_log(f"🎉 PROCESSO CONCLUÍDO! {len(compiled_ok)} arquivo(s) compilado(s) em 'FF_Recompilados':")
                 if compiled_ok:
                     safe_log(f"   {', '.join(compiled_ok)}")
-                    safe_log("\n👉 Para testar: copie os .ff de 'FF_Recompilados' por cima dos originais na pasta USRDIR")
+                    safe_log("\n👉 Para testar: copie os .ff e .bik de 'FF_Recompilados' por cima dos originais na pasta USRDIR")
                     safe_log("   do jogo (RPCS3: dev_hdd0/game/<ID>/USRDIR, ou PS3_GAME/USRDIR do disco/ISO extraído).")
                     safe_log("   Guarde uma cópia dos originais antes!")
                 safe_log("=====================================================================")
@@ -596,6 +599,13 @@ class BuildMixin:
     # =========================================================================
     # PASSO 4: PACOTE PARA O INSTALADOR (.DAT)
     # =========================================================================
+    def _translated_videos(self):
+        """Vídeos traduzidos (.bik) que vão junto com os .ff: [(nome, caminho)]."""
+        if not os.path.isdir(self.translated_bik_dir):
+            return []
+        return [(n, os.path.join(self.translated_bik_dir, n))
+                for n in sorted(os.listdir(self.translated_bik_dir)) if n.lower().endswith(".bik")]
+
     def export_installer_payload(self):
         if self.is_busy:
             return
@@ -642,6 +652,7 @@ class BuildMixin:
                     "compact": compact,
                     "total_global_translated": len(self.global_translations),
                     "fastfiles": [],
+                    "videos": [],
                 }
                 zone_dir = game_zone_dir(game_path)
                 record_signatures = os.path.isdir(zone_dir) and not os.path.isfile(os.path.join(zone_dir, STATUS_FILENAME))
@@ -657,6 +668,7 @@ class BuildMixin:
                             safe_log(f" [Pulando] '{ff_name}.ff' (0 strings traduzidas).")
                             continue
                         entry = {"ff_name": ff_name, "translated_strings": len(translations), "total_strings": total}
+                        pins = []
                         orig_ff = os.path.join(zone_dir, f"{ff_name}.ff")
                         if record_signatures and os.path.isfile(orig_ff):
                             entry["orig_size"] = os.path.getsize(orig_ff)
@@ -665,7 +677,8 @@ class BuildMixin:
                             with open(orig_ff, "rb") as f:
                                 data = f.read()
                             try:
-                                new_ff, _rep = ps3ff.patch_ff_bytes(data, translations, ref, compact=compact)
+                                new_ff, rep = ps3ff.patch_ff_bytes(data, translations, ref, compact=compact)
+                                pins = rep["pins"]
                                 entry["result_size"] = len(new_ff)
                                 entry["result_sha1"] = ps3ff.sha1_bytes(new_ff)
                             except ps3ff.Ps3FastFileError as e:
@@ -682,8 +695,19 @@ class BuildMixin:
                         payload_zip.writestr(
                             f"{ff_name}/en_ref.json",
                             json.dumps({k: ref[k] for k in translations if k in ref}, ensure_ascii=False).encode("utf-8"))
+                        # textos que outros dados do jogo apontam: não podem sair do lugar ao reinstalar/restaurar sem cópia
+                        if pins:
+                            payload_zip.writestr(f"{ff_name}/pins.json", json.dumps(pins).encode("utf-8"))
                         manifest["fastfiles"].append(entry)
                         safe_log(f" ✅ Embutido '{ff_name}.ff': {len(translations)}/{total} textos")
+                    # vídeos soltos do jogo (ex.: legal.bik, o aviso legal da abertura)
+                    for v_name, v_path in self._translated_videos():
+                        with open(v_path, "rb") as f:
+                            v_bytes = f.read()
+                        payload_zip.writestr(f"videos/{v_name}", v_bytes)
+                        manifest["videos"].append(
+                            {"name": v_name, "size": len(v_bytes), "sha1": hashlib.sha1(v_bytes).hexdigest()})
+                        safe_log(f" ✅ Embutido vídeo '{v_name}' ({len(v_bytes) / 1048576:.1f} MB)")
                     payload_zip.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8"))
 
                 # o pacote fica só em 'Pacote_Instalador' (sem cópia na raiz do projeto)
@@ -692,7 +716,7 @@ class BuildMixin:
                 safe_log("🎉 PACOTE DO INSTALADOR GERADO COM SUCESSO!")
                 safe_log(f"   Arquivo: {payload_path}")
                 safe_log(f"   Tamanho: {os.path.getsize(payload_path)/1024.0:,.1f} KB ({len(manifest['fastfiles'])} arquivos .FF)")
-                safe_log("   O pacote contém só os textos: o instalador aplica no .ff do PS3 do próprio usuário.")
+                safe_log("   O pacote contém só os textos e os vídeos traduzidos: o instalador aplica no .ff do PS3 do próprio usuário.")
                 safe_log("=====================================================================")
             except Exception:
                 safe_log("\n[ERRO AO EXPORTAR PACOTE]:\n" + traceback.format_exc())

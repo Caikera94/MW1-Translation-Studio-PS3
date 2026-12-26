@@ -48,7 +48,8 @@ botões do controle).
 | `translation\exported\` | Os textos em inglês extraídos dos `.ff` (gerados pelo programa). |
 | `translation\pc_reference\` | Os textos da versão de PC, usados como referência. Não mexa. |
 | `translation\backups\` | Backups automáticos do banco (os 10 mais recentes). |
-| `FF_Recompilados\` | Onde ficam os `.ff` traduzidos gerados pelo botão **Compilar**. |
+| `translation\translated\bik\` | Vídeos traduzidos do jogo (`legal.bik`, o aviso legal da abertura). Vão junto no pacote do instalador. |
+| `FF_Recompilados\` | Onde ficam os `.ff` (e os vídeos) traduzidos gerados pelo botão **Compilar**. |
 | `Pacote_Instalador\` | Onde fica o pacote `cod4_ps3_ptbr_payload.dat` usado pelo instalador. |
 | `dist\` | Onde aparece o instalador `.EXE` final, pronto para distribuir. |
 | `ps3_fastfile.py` | O "motor" que lê e grava os arquivos `.ff` do PS3. |
@@ -116,7 +117,7 @@ Fica sempre visível no topo da janela.
 |---|---|
 | **Pasta dos .ff do PS3** | Pasta com os `.ff` originais do jogo. Pode ser a `USRDIR`, a pasta `PS3_GAME`, a raiz do disco ou uma pasta solta com os `.ff`. |
 | **Procurar...** | Escolhe essa pasta. |
-| **🔍 Detectar** | Procura a pasta sozinho (pastas do RPCS3 e a `Arquivos .ff do ps3` ao lado do projeto). |
+| **🔍 Detectar** | Procura a pasta sozinho: `Arquivos .ff do ps3` ao lado do projeto, o jogo extraído (`<jogo>\PS3_GAME\USRDIR`) até duas pastas acima do Studio e as pastas do RPCS3. |
 | **Modo compacto** | Desmarcado (padrão, recomendado): grava rápido e deixa as texturas do arquivo intactas, mas usa 64 KB a mais de memória por `.ff`. Marcado: não usa esses 64 KB, mas recomprime o arquivo inteiro (mais lento). Só marque se o jogo der erro de memória. |
 | **📏 Espaço** | Simula a gravação de todos os `.ff` sem gravar nada e mostra quantos textos cabem no lugar do inglês, quantos vão para o espaço extra e quantos ficam em inglês por segurança (seção 13). |
 | **🔄 Atualizar Lista .FF** | Relê a lista de arquivos da pasta. |
@@ -322,7 +323,9 @@ Detalhes:
 - **Restaurar** com a cópia devolve os arquivos **exatamente** como eram. Sem a cópia, o instalador
   regrava os textos em inglês.
 - **Reinstalar ou atualizar** sempre parte do original guardado, então as alterações não se acumulam.
-- **PS3 de verdade:** o jogador instala numa pasta no PC e depois copia os `.ff` para a USRDIR do
+- **Vídeo do aviso legal (`legal.bik`):** o instalador troca pelo traduzido e sempre guarda o original, mesmo com a
+  cópia dos `.ff` desmarcada. **Restaurar** devolve o original.
+- **PS3 de verdade:** o jogador instala numa pasta no PC e depois copia os `.ff` e o `legal.bik` para a USRDIR do
   console (FTP ou HDD externo).
 - O instalador avisa se o RPCS3 estiver aberto.
 
@@ -418,10 +421,20 @@ algum falta.
 
 ---
 
+### Trocar o vídeo do aviso legal
+
+O `legal.bik` precisa ser **Bink 1** (`BIKi`), 1280x720, 29,97 quadros por segundo. No RAD Video Tools, a linha é:
+
+`radvideo64.exe Binkc entrada.avi legal.bik /Bink1Old /DataRate900000 /KeyFrameEvery15 /Overwrite /AutoClose`
+
+Coloque o arquivo em `translation\translated\bik\` e exporte o pacote de novo.
+
+---
+
 ## 12. Como testar no PS3 / RPCS3
 
 1. Compile com **5. 🚀 Compilar Todos os .FF Traduzidos**.
-2. **Faça uma cópia dos `.ff` originais do jogo.**
+2. **Faça uma cópia dos `.ff` e do `legal.bik` originais do jogo.**
 3. Copie os arquivos de `FF_Recompilados` por cima dos originais na **USRDIR** do jogo
    (RPCS3: `dev_hdd0\game\BLUS30072\USRDIR`, ou `PS3_GAME\USRDIR` da ISO extraída).
 4. Abra o jogo e confira menus, dicas, legendas e os vídeos de carregamento.

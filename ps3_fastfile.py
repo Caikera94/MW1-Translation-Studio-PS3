@@ -34,6 +34,7 @@ Estratégia de reinjeção (nenhum ponteiro de outro asset muda):
   3. Strings que outros assets comprovadamente apontam (quando dá para saber o endereço do grupo) ficam fixas.
 """
 import hashlib
+import difflib
 import os
 import re
 import struct
@@ -226,6 +227,7 @@ class Zone(object):
         self.assets_end = self.stream_end - self.blocks[2] - self.blocks[3]
         self.runs = self._match_runs()
         self.final_rawfile = self._find_final_rawfile()
+        self._anchors = None
 
     # --- grupos de localize -----------------------------------------------------------
     def _type_runs(self):
@@ -325,36 +327,63 @@ class Zone(object):
         return out, mem
 
     def anchors(self, en_reference=None):
-        """Endereço absoluto do início de cada grupo, quando dá para deduzir (None quando não dá).
-        Usa os aliases das próprias entradas: o endereço certo é o que faz TODOS caírem no início de uma
-        string de valor cujo texto bate com o inglês de referência (quando informado)."""
-        aliases = [(e, alias_offset(e.vptr)) for e in self.entries() if is_alias(e.vptr)]
-        out = []
-        for run in self.runs:
-            lay, size = self.run_layout(run)
+        """Endereço absoluto (VIRTUAL) do início de cada grupo, ou None quando nada permite deduzi-lo.
+
+        1. Votação: cada alias propõe 'endereço - posição' para cada string de valor. O endereço certo é o único
+           em que a maioria dos aliases do grupo cai no início de uma string; votos espalhados são coincidência e
+           NÃO valem (aceitá-los trocaria textos entre chaves, como 'nome de mapa' virar uma fala).
+        2. Grupos com 1 ou 2 aliases sem maioria: o alias repete o texto de uma chave anterior do mesmo grupo com
+           nome quase igual (CLIMB_THE_LADDER1 -> CLIMB_THE_LADDER)."""
+        if self._anchors is not None:
+            return self._anchors
+        pending = [(e, alias_offset(e.vptr)) for e in self.entries()
+                   if is_alias(e.vptr) and self._rawfile_text(alias_offset(e.vptr)) is None]
+        out = [None] * len(self.runs)
+        layouts = [self.run_layout(run) for run in self.runs]
+        # grupos maiores primeiro: explicam a maior parte dos aliases
+        for ri in sorted(range(len(self.runs)), key=lambda i: -len(self.runs[i])):
+            lay, size = layouts[ri]
             vstarts = {rel: e for rel, kind, e in lay if kind == "v"}
+            # aliases que ainda não caem num grupo já resolvido
+            left = [(e, off) for e, off in pending
+                    if not any(a is not None and a <= off < a + layouts[i][1] for i, a in enumerate(out))
+                    and e.run >= ri]
             counts = {}
-            for e, off in aliases:
+            for e, off in left:
                 for rel, tgt in vstarts.items():
-                    if tgt.run == e.run and tgt.idx >= e.idx:
+                    if (tgt.run == e.run and tgt.idx >= e.idx) or off < rel:
                         continue
-                    if en_reference is not None:
-                        ref = en_reference.get(e.key_str)
-                        if ref is not None and ref.encode(TEXT_ENCODING, "replace") != tgt.text:
-                            continue
-                    a = off - rel
-                    if a >= 0:
-                        counts[a] = counts.get(a, 0) + 1
-            best = None
-            if counts:
-                a, c = max(counts.items(), key=lambda kv: kv[1])
-                # exige consistência: ao menos 2 aliases, ou 1 confirmado pelo texto de referência
-                if c >= 2 or (c == 1 and en_reference is not None):
-                    best = a
-            out.append(best)
+                    counts[off - rel] = counts.get(off - rel, 0) + 1
+            if not counts:
+                continue
+            a, c = max(counts.items(), key=lambda kv: kv[1])
+            if c >= 3 and c * 2 > len(left):
+                out[ri] = a
+                continue
+            own = [(e, off) for e, off in left if e.run == ri]
+            if not own or len(own) > 2:
+                continue
+            e, off = own[0]
+            best = max(((difflib.SequenceMatcher(None, t.key_str, e.key_str).ratio(), rel)
+                        for rel, t in vstarts.items() if t.idx < e.idx), default=(0, 0))
+            if best[0] >= 0.85 and off >= best[1]:
+                cand = off - best[1]
+                if all((o - cand) in vstarts for _e, o in own):
+                    out[ri] = cand
+        self._anchors = out
         return out
 
     # --- leitura -------------------------------------------------------------------------
+    def _rawfile_text(self, off):
+        """Texto num endereço dentro do buffer do último rawfile (que fecha o bloco VIRTUAL), ou None. É onde
+        ficam os textos longos de um .ff já traduzido; num .ff original nenhum texto aponta para lá."""
+        rf = self.final_rawfile
+        back = self.blocks[VIRTUAL] - off
+        if not 0 < back <= rf["len"] + 1:
+            return None
+        p = rf["buf"] + rf["len"] + 1 - back
+        return self.data[p:self.data.index(b"\0", p)]
+
     def read_strings(self, en_reference=None):
         """Lista de dicts {key, text, run, alias} na ordem da zone. O texto de entradas-alias é resolvido
         pela âncora do grupo de destino (ou pelo inglês de referência)."""
@@ -373,7 +402,10 @@ class Zone(object):
             elif e.vptr == 0:
                 txt = b""
             else:
-                txt = addr_to_text.get(alias_offset(e.vptr))
+                off = alias_offset(e.vptr)
+                txt = self._rawfile_text(off)
+                if txt is None:
+                    txt = addr_to_text.get(off)
                 if txt is None and en_reference is not None and e.key_str in en_reference:
                     txt = en_reference[e.key_str].encode(TEXT_ENCODING, "replace")
                 if txt is None:
@@ -440,7 +472,9 @@ class Zone(object):
     # --- referências externas (strings que outros assets apontam) ---------------------
     def pinned_addresses(self, anchors):
         """Endereços (VIRTUAL) de strings dos grupos que algum dado posterior ao grupo aponta: elas não podem
-        mudar de lugar nem de conteúdo. Só dá para saber nos grupos com âncora conhecida."""
+        mudar de lugar nem de conteúdo. Só dá para saber nos grupos com âncora conhecida.
+        Outros assets só compartilham nomes internos (mapa, arma, chave), que nunca têm espaço. Um "ponteiro" para
+        uma frase é coincidência de bytes dentro de textura ou som, e não prende o texto."""
         z = self.data
         pinned = set()
         # os ponteiros de valor das próprias entradas de localize são reescritos: não contam
@@ -449,7 +483,7 @@ class Zone(object):
             if a is None:
                 continue
             lay, size = self.run_layout(run)
-            starts = {a + rel for rel, kind, e in lay}
+            starts = {a + rel for rel, kind, e in lay if kind == "k" or b" " not in (e.text or b"")}
             p = run[-1].end
             end = self.assets_end
             while True:
@@ -513,14 +547,23 @@ def encode_game_text(text):
     return text.encode(TEXT_ENCODING, "replace")
 
 
-def rebuild_zone(zone, translations, en_reference=None, pad_to_block=True, log=None):
+def rebuild_zone(zone, translations, en_reference=None, pad_to_block=True, log=None, pins=None):
     """Gera os bytes da zone com as traduções aplicadas.
 
     translations: {chave: texto final (já com \\n reais)}. Chaves ausentes mantêm o inglês.
+    pins: pontos fixos do .ff ORIGINAL (report["pins"] de uma gravação feita a partir dele), para regravar um .ff
+    já traduzido: nele os endereços dos grupos nem sempre podem mais ser deduzidos.
     Devolve (bytes_da_zone, relatório)."""
     z = zone.data
     anchors = zone.anchors(en_reference)
     pinned = zone.pinned_addresses(anchors)
+    known_pins = {(r, i, kind) for r, i, kind, key in pins or ()
+                  if r < len(zone.runs) and i < len(zone.runs[r]) and zone.runs[r][i].key_str == key}
+    all_pins = set(known_pins)
+    for r, (run, a) in enumerate(zip(zone.runs, anchors)):
+        if a is not None:
+            pos = {id(e): i for i, e in enumerate(run)}
+            all_pins |= {(r, pos[id(e)], kind) for rel, kind, e in zone.run_layout(run)[0] if a + rel in pinned}
     strings = zone.read_strings(en_reference)
     text_of = {}
     i = 0
@@ -540,23 +583,25 @@ def rebuild_zone(zone, translations, en_reference=None, pad_to_block=True, log=N
             tail.extend(raw + b"\0")
         return tail_index[raw]
 
-    report = {"translated": 0, "inline": 0, "tail": 0, "kept_en": 0, "pinned_kept": 0, "padding": 0,
+    report = {"pins": sorted([r, i, kind, zone.runs[r][i].key_str] for r, i, kind in all_pins), "translated": 0, "inline": 0, "tail": 0, "kept_en": 0, "pinned_kept": 0, "padding": 0,
               "runs": len(zone.runs), "anchored_runs": sum(1 for a in anchors if a is not None)}
 
+    def has_changes(run):
+        return any(translations.get(e.key_str) is not None
+                   and encode_game_text(translations[e.key_str]) != encode_game_text(text_of[(e.run, e.idx)])
+                   for e in run)
+
+    changed = [has_changes(run) for run in zone.runs]
+    any_changed = any(changed)
     new_runs = []   # (start, end, bytes)
-    for run, anchor in zip(zone.runs, anchors):
-        # grupo sem nenhum texto diferente do original: fica exatamente como está
-        changes = False
-        for e in run:
-            tr = translations.get(e.key_str)
-            if tr is not None and encode_game_text(tr) != encode_game_text(text_of[(e.run, e.idx)]):
-                changes = True
-                break
-        if not changes:
+    for run, anchor, run_changed in zip(zone.runs, anchors, changed):
+        # Grupo sem nenhum texto diferente do original fica exatamente como está, a não ser que tenha entradas
+        # apontando para textos de outro grupo que vai mudar: essas precisam apontar para a posição nova.
+        if not run_changed and not (any_changed and any(is_alias(e.vptr) for e in run)):
             report["kept_en"] += len(run)
             continue
         lay, _ = zone.run_layout(run)
-        pinned_here = set()
+        pinned_here = {(run[i].idx, kind) for r, i, kind in known_pins if zone.runs[r] is run}
         if anchor is not None:
             for rel, kind, e in lay:
                 if anchor + rel in pinned:
@@ -760,9 +805,11 @@ def verify_rebuilt(orig_zone, new_bytes, translations, en_reference=None):
                 end = tail.find(b"\0", rel)
                 got = tail[rel:end]
             else:
-                got = None   # alias antigo ainda apontando para string fixa
-        if got is None:
-            continue
+                # alias original mantido: só vale se nenhum texto mudou de lugar
+                if any(a[0].pos != b[0].pos or orig_zone.data[a[0].pos:a[-1].end] != new_bytes[b[0].pos:b[-1].end]
+                       for a, b in zip(orig_zone.runs, nz.runs)):
+                    problems.append("%s ainda aponta para o endereço antigo" % key)
+                continue
         exp = translations.get(key)
         exp_raw = encode_game_text(exp) if exp is not None else encode_game_text(old_strings.get(key, ""))
         g = got
@@ -781,12 +828,12 @@ def sha1_bytes(data):
     return hashlib.sha1(data).hexdigest()
 
 
-def patch_ff_bytes(ff_bytes, translations, en_reference=None, log=None, compact=False):
+def patch_ff_bytes(ff_bytes, translations, en_reference=None, log=None, compact=False, pins=None):
     """Aplica as traduções num .ff de PS3 inteiro (bytes). Devolve (novo_ff_bytes, relatório)."""
     version, blocks, _ = read_ff_blocks(ff_bytes)
     zone_data = b"".join(inflate_block(b) for b in blocks)
     zone = Zone(zone_data)
-    new_zone, report = rebuild_zone(zone, translations, en_reference, pad_to_block=not compact)
+    new_zone, report = rebuild_zone(zone, translations, en_reference, pad_to_block=not compact, pins=pins)
     kept = set(report.get("kept_keys", []))
     effective = {k: v for k, v in translations.items() if k not in kept}
     problems = verify_rebuilt(zone, new_zone, effective, en_reference)

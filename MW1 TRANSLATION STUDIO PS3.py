@@ -70,6 +70,7 @@ class CoD4TranslationStudio(
         self._sync_pre_extracted_ff_folders()
         self.translated_json_dir = os.path.join(self.translation_dir, "translated", "json")
         self.translated_video_dir = os.path.join(self.translation_dir, "translated", "video")
+        self.translated_bik_dir = os.path.join(self.translation_dir, "translated", "bik")
         self.backups_dir = os.path.join(self.translation_dir, "backups")
 
         for d in (
@@ -80,6 +81,7 @@ class CoD4TranslationStudio(
             self.extracted_video_dir,
             self.translated_json_dir,
             self.translated_video_dir,
+            self.translated_bik_dir,
             self.backups_dir,
         ):
             os.makedirs(d, exist_ok=True)

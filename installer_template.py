@@ -1090,7 +1090,8 @@ class CoD4ClassicInstaller:
 
             with open(src_path, "rb") as f:
                 data = f.read()
-            new_ff, rep = ps3ff.patch_ff_bytes(data, texts, ff_payload_data.get("en_ref") or {}, compact=compact)
+            new_ff, rep = ps3ff.patch_ff_bytes(data, texts, ff_payload_data.get("en_ref") or {}, compact=compact,
+                                               pins=ff_payload_data.get("pins"))
 
             if (mode == "install" and self._backup_this_run and not os.path.isfile(backup_path)
                     and src_path == target_ff_path and self._is_verified_original(target_ff_path, ff_info)):
@@ -1142,6 +1143,57 @@ class CoD4ClassicInstaller:
                 h.update(block)
         return h.hexdigest() == sha1
 
+    @staticmethod
+    def _sha1_file(path):
+        h = hashlib.sha1()
+        with open(path, "rb") as f:
+            for block in iter(lambda: f.read(4 * 1024 * 1024), b""):
+                h.update(block)
+        return h.hexdigest()
+
+    def _process_video(self, info, new_bytes, mode, zone_dir):
+        """Troca (ou devolve) um vídeo solto do jogo, como o legal.bik do aviso legal. True se o arquivo mudou.
+
+        O original é sempre guardado, mesmo com a cópia dos .FF desmarcada: um vídeo não tem como ser refeito
+        a partir dos textos em inglês."""
+        name = os.path.basename(info["name"])
+        target = os.path.join(zone_dir, name)
+        backup = os.path.join(self._backup_dir(zone_dir), name)
+        tmp = target + ".ptbr_tmp"
+        try:
+            if mode == "restore":
+                if os.path.isfile(backup):
+                    shutil.copy2(backup, tmp)
+                    os.replace(tmp, target)
+                    os.remove(backup)
+                    self._append_log(f" -> OK: {name} (vídeo original restaurado da cópia)")
+                    return True
+                if os.path.isfile(target) and self._sha1_file(target) == info["sha1"]:
+                    self._append_log(f" -> Aviso: {name} continua em português (não há cópia do original).")
+                return False
+
+            if not os.path.isfile(target):
+                self._append_log(f"Pulando {name} (ausente)")
+                return False
+            if self._sha1_file(target) == info["sha1"]:
+                self._append_log(f" -> OK: {name} (o vídeo já estava em português)")
+                return False
+            if not os.path.isfile(backup):
+                os.makedirs(os.path.dirname(backup), exist_ok=True)
+                shutil.copy2(target, backup + ".tmp")
+                os.replace(backup + ".tmp", backup)
+            with open(tmp, "wb") as f:
+                f.write(new_bytes)
+            os.replace(tmp, target)
+            self._append_log(f" -> OK: {name} (vídeo em português; original guardado)")
+            return True
+        finally:
+            if os.path.isfile(tmp):
+                try:
+                    os.remove(tmp)
+                except OSError:
+                    pass
+
     def _patch_worker(self, mode, game_dir, zone_dir, payload_path, oat_dir, linker_exe, unlinker_exe):
         temp_work_dir = tempfile.mkdtemp(prefix="CoD4_Setup_")
         modified_count = 0
@@ -1176,8 +1228,10 @@ class CoD4ClassicInstaller:
                         "pt": _load(f"{ff_name}/pt.json"),
                         "en": _load(f"{ff_name}/en.json"),
                         "en_ref": _load(f"{ff_name}/en_ref.json"),
+                        "pins": _load(f"{ff_name}/pins.json") or None,
                         "compact": bool(manifest.get("compact")),
                     }))
+                videos = [(v, zf.read(f"videos/{v['name']}")) for v in manifest.get("videos", [])]
 
             max_workers = self._max_workers()
             self._append_log(f"🚀 Aplicando a tradução nos .ff do PS3 ({max_workers} ao mesmo tempo)...")
@@ -1205,11 +1259,21 @@ class CoD4ClassicInstaller:
                         modified_count += 1
                         total_strings_applied += str_cnt
 
+            videos_changed = 0
+            for v_info, v_bytes in videos:
+                if self.cancel_requested:
+                    break
+                try:
+                    videos_changed += bool(self._process_video(v_info, v_bytes, mode, zone_dir))
+                except Exception as v_err:
+                    ff_errors.append(f"{v_info['name']}: {self._friendly_error(v_err)}")
+                    self._append_log(f"\n[ERRO]: {ff_errors[-1]}")
+
             is_partial = bool(ff_errors) or self.cancel_requested
             if mode == "install":
                 # Grava o status sempre que algum .FF/arquivo foi alterado, mesmo em instalação parcial,
                 # para que o assistente ofereça a restauração do Inglês na próxima abertura.
-                if modified_count > 0:
+                if modified_count > 0 or videos_changed:
                     with open(status_file, "w", encoding="utf-8") as sf:
                         json.dump({
                             "project": WINDOW_TITLE,
@@ -1285,7 +1349,7 @@ class CoD4ClassicInstaller:
                     f"• Arquivos .FF atualizados: {modified_count}\n"
                     f"• Linhas traduzidas aplicadas: {total_strings_txt}\n"
                     + f"• Tempo total decorrido: {total_elapsed_str}\n\n"
-                    "No PS3 de verdade: copie os .ff desta pasta para a USRDIR do jogo (via FTP/HDD).\n"
+                    "No PS3 de verdade: copie os .ff e o legal.bik desta pasta para a USRDIR do jogo (via FTP/HDD).\n"
                     "Para voltar ao Inglês, abra este mesmo instalador novamente."
                 )
             )

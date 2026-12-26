@@ -10,7 +10,7 @@ textos traduzidos são reescritos dentro do `.ff` original sem mudar nenhum outr
 ## Só quer jogar em português?
 
 A tradução **PT-BR pronta** do CoD4 de PS3 (instalador `.exe`) está no Release
-**[Tradução PT-BR v1.0](../../releases/tag/traducao-v1.0)**. Abra o instalador, escolha a pasta `USRDIR` do jogo
+**[Tradução PT-BR v1.1](../../releases/tag/traducao-v1.1)**. Abra o instalador, escolha a pasta `USRDIR` do jogo
 (RPCS3: `dev_hdd0\game\BLUS30072\USRDIR`; disco/ISO: `PS3_GAME\USRDIR`) e clique em **Instalar**.
 
 ## Download do Studio
@@ -30,7 +30,7 @@ Você também precisa dos **arquivos `.ff` originais (em inglês) do jogo de PS3
 1. Abra o Studio e, em **Pasta dos .ff do PS3**, escolha a `USRDIR` do jogo.
 2. **Aba 1:** clique em **☑ Todos** e depois em **Extrair Textos dos .FF Marcados**.
 3. Traduza os textos (editor, tradução em lote com DeepL/Google, glossário, Localizar & Substituir).
-4. Rode o **🛡️ Sanity Check** e clique em **Compilar Todos os .FF Traduzidos**. Para testar, copie os `.ff` de
+4. Rode o **🛡️ Sanity Check** e clique em **Compilar Todos os .FF Traduzidos**. Para testar, copie os arquivos de
    `FF_Recompilados` para a `USRDIR` do jogo (guarde os originais antes).
 5. **Aba 3:** gere o pacote `.DAT` e compile o **instalador .EXE** para distribuir a tradução.
 

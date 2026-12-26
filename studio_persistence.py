@@ -82,6 +82,19 @@ class PersistenceMixin:
         for base in (self.base_dir, os.path.dirname(self.base_dir)):
             for name in self.LOCAL_COD4_FF_DIRNAMES:
                 cands.append(os.path.join(base, name))
+        # jogo extraído (disco/ISO) perto do Studio: '<pasta do jogo>/PS3_GAME/USRDIR'. Só vale com o EBOOT.BIN, para
+        # não confundir com a pasta do jogo de outra plataforma.
+        parent = os.path.dirname(self.base_dir)
+        for base in (self.base_dir, parent, os.path.dirname(parent)):
+            try:
+                names = [""] + sorted(os.listdir(base))
+            except OSError:
+                continue
+            for name in names:
+                for sub in (os.path.join("PS3_GAME", "USRDIR"), "USRDIR"):
+                    d = os.path.join(base, name, sub)
+                    if os.path.isfile(os.path.join(d, "EBOOT.BIN")):
+                        cands.append(d)
         # RPCS3: dev_hdd0/game/<ID>/USRDIR (jogo instalado/PSN) e dev_hdd0/disc/<ID>
         roots = []
         home = os.path.expanduser("~")
